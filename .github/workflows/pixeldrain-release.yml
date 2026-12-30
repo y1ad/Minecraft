@@ -1,0 +1,25 @@
+name: Pixeldrain a release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  adjuntar:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.release.body }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          ID=$(printf '%s' "$BODY" | grep -oE 'pixeldrain\.com/u/[A-Za-z0-9]+' | head -n1 | cut -d/ -f3)
+          NAME=$(curl -fsS "https://pixeldrain.com/api/file/$ID/info" | jq -r .name)
+          NAME=$(basename "$NAME")
+          curl -fL --retry 3 -o "./$NAME" "https://pixeldrain.com/api/file/$ID"
+          gh release upload "$TAG" "./$NAME" -R "$GITHUB_REPOSITORY" --clobber
